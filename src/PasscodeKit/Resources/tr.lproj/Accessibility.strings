@@ -1,5 +1,5 @@
 /* Accessibility value announcing how many passcode digits have been entered */
-"%1$ld of %2$ld digits entered" = "%2$ld haneden %1$ld hane girildi";
+"%1$ld of %2$ld digits entered" = "%2$ld basamaktan %1$ld basamak girildi";
 
 /* Accessibility hint for the code options button */
 "Chooses the passcode format." = "Parola biçimini seçer.";

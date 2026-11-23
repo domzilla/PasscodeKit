@@ -93,7 +93,7 @@ class PasscodeViewController: UIViewController {
 
         var optionButtonConfiguration = UIButton.Configuration.plain()
         optionButtonConfiguration.title = NSLocalizedString(
-            "Code options",
+            "Passcode Options",
             bundle: Bundle.PasscodeKitRessourceBundle,
             comment: "Title for code options button"
         )
@@ -227,11 +227,12 @@ extension PasscodeViewController {
 
     @objc
     private func keyboardNotification(_ notification: Notification) {
-        if let userInfo = notification.userInfo {
-            if let frameValue = userInfo[UIResponder.keyboardFrameEndUserInfoKey] as? NSValue {
-                self.keyboardFrame = frameValue.cgRectValue
-                self.layoutContainerView()
-            }
+        if
+            let userInfo = notification.userInfo,
+            let frameValue = userInfo[UIResponder.keyboardFrameEndUserInfoKey] as? NSValue
+        {
+            self.keyboardFrame = frameValue.cgRectValue
+            self.layoutContainerView()
         }
     }
 }

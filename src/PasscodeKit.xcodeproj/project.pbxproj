@@ -144,10 +144,11 @@
 				ja,
 				ko,
 				nl,
-				pt,
+				"pt-BR",
 				ru,
 				tr,
-				zh_CN,
+				"zh-Hans",
+				"pt-PT",
 			);
 			mainGroup = F2E1BE042CBA48B6007D9E62;
 			preferredProjectObjectVersion = 77;

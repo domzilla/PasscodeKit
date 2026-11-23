@@ -83,47 +83,45 @@ public class Biometry: NSObject {
         with error: Error,
         appName: String
     ) {
-        if let error = error as? LAError {
-            if error.code == .biometryNotAvailable {
-                let alertController = UIAlertController(
-                    title: error.localizedDescription,
-                    message: String(
-                        format: NSLocalizedString(
-                            "%@ doesn't have access to biometric authentication.",
-                            bundle: Bundle.PasscodeKitRessourceBundle,
-                            comment: "Message that the app doesn't have access rights to biometric authentication. Placeholder is app name."
-                        ),
-                        appName
+        if let error = error as? LAError, error.code == .biometryNotAvailable {
+            let alertController = UIAlertController(
+                title: error.localizedDescription,
+                message: String(
+                    format: NSLocalizedString(
+                        "%@ doesn’t have access to biometric authentication.",
+                        bundle: Bundle.PasscodeKitRessourceBundle,
+                        comment: "Message that the app doesn't have access rights to biometric authentication. Placeholder is app name."
                     ),
-                    preferredStyle: .alert
-                )
-                alertController.addAction(UIAlertAction(
-                    title: NSLocalizedString(
-                        "Cancel",
-                        bundle: Bundle
-                            .PasscodeKitRessourceBundle,
-                        comment: "Title for 'Cancel' Button"
-                    ),
-                    style: .cancel
-                ))
-                alertController.addAction(UIAlertAction(
-                    title: NSLocalizedString(
-                        "Settings",
-                        bundle: Bundle
-                            .PasscodeKitRessourceBundle,
-                        comment: "Title for 'Settings' Button"
-                    ),
-                    style: .default,
-                    handler: { _ in
-                        UIApplication.shared.open(
-                            URL(string: UIApplication.openSettingsURLString)!,
-                            options: [:],
-                            completionHandler: nil
-                        )
-                    }
-                ))
-                viewController.present(alertController, animated: true)
-            }
+                    appName
+                ),
+                preferredStyle: .alert
+            )
+            alertController.addAction(UIAlertAction(
+                title: NSLocalizedString(
+                    "Cancel",
+                    bundle: Bundle
+                        .PasscodeKitRessourceBundle,
+                    comment: "Title for 'Cancel' Button"
+                ),
+                style: .cancel
+            ))
+            alertController.addAction(UIAlertAction(
+                title: NSLocalizedString(
+                    "Settings",
+                    bundle: Bundle
+                        .PasscodeKitRessourceBundle,
+                    comment: "Title for 'Settings' Button"
+                ),
+                style: .default,
+                handler: { _ in
+                    UIApplication.shared.open(
+                        URL(string: UIApplication.openSettingsURLString)!,
+                        options: [:],
+                        completionHandler: nil
+                    )
+                }
+            ))
+            viewController.present(alertController, animated: true)
         }
     }
 }

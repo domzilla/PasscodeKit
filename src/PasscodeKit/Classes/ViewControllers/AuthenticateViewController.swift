@@ -91,7 +91,7 @@ class AuthenticateViewController: PasscodeViewController {
 
             if !authenticated {
                 self.setFailedLabelText(NSLocalizedString(
-                    "Passcodes don't match. Try again.",
+                    "Passcodes don’t match. Try again.",
                     bundle: Bundle.PasscodeKitRessourceBundle,
                     comment: "Notify user that passcodes do not match"
                 ))

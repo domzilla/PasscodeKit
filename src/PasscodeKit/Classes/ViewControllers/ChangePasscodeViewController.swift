@@ -87,17 +87,15 @@ class ChangePasscodeViewController: PasscodeViewController {
             self.animatePasscodeTextField()
             self.state = .verifyNewPasscode
             self.updateUI()
-        } else if self.state == .verifyNewPasscode {
-            if let code = self.code {
-                if code == self.passcodeTextField.text {
-                    self.passcode.change(code)
-                    self.dismiss(animated: true)
-                } else {
-                    self.mismatch = true
-                    self.passcodeTextField.clear()
-                    self.animateFailure()
-                    self.updateUI()
-                }
+        } else if self.state == .verifyNewPasscode, let code = self.code {
+            if code == self.passcodeTextField.text {
+                self.passcode.change(code)
+                self.dismiss(animated: true)
+            } else {
+                self.mismatch = true
+                self.passcodeTextField.clear()
+                self.animateFailure()
+                self.updateUI()
             }
         }
     }
@@ -138,7 +136,7 @@ extension ChangePasscodeViewController {
 
         if self.mismatch {
             self.setFailedLabelText(NSLocalizedString(
-                "Passcodes don't match. Try again.",
+                "Passcodes don’t match. Try again.",
                 bundle: Bundle.PasscodeKitRessourceBundle,
                 comment: "Notify user that passcodes do not match"
             ))
