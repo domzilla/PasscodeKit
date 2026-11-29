@@ -8,36 +8,20 @@
 import LocalAuthentication
 import UIKit
 
-/// A singleton utility class that detects and exposes the device's biometric authentication capability.
-///
-/// `Biometry` queries the `LAContext` from the LocalAuthentication framework at initialization time
-/// to determine whether the device supports Face ID, Touch ID, or Optic ID. It provides the detected
-/// biometry type along with a human-readable name and a corresponding SF Symbol image name for use in UI.
-///
-/// - Important: Access this class exclusively through the ``shared`` singleton. Do not instantiate it directly.
+/// The device's biometry type (Face ID, Touch ID or Optic ID), with a display name and SF Symbol name for UI.
 @objc
 public class Biometry: NSObject {
-    /// The shared singleton instance of `Biometry`.
-    ///
-    /// This instance is created once and caches the detected biometric capability for the lifetime of the app.
+    /// The shared instance. Its values are detected once, on first access.
     @objc public static let shared = Biometry()
 
-    /// The biometry type available on the current device.
-    ///
-    /// `.none` if the device has no biometric hardware. Reflects hardware support, not whether biometrics
-    /// are enrolled or permitted.
+    /// The device's biometry type, or `.none` without biometric hardware. Doesn't tell whether biometrics are
+    /// enrolled or permitted.
     @objc public var type: LABiometryType = .none
 
-    /// The human-readable display name for the detected biometry type.
-    ///
-    /// Returns `"Face ID"`, `"Touch ID"`, or `"Optic ID"` depending on the hardware. Returns `nil` if no
-    /// biometric capability is available.
+    /// `"Face ID"`, `"Touch ID"` or `"Optic ID"`, or `nil` if ``type`` is `.none`.
     @objc public var name: String?
 
-    /// The SF Symbol name corresponding to the detected biometry type.
-    ///
-    /// Returns `"faceid"`, `"touchid"`, or `"opticid"` depending on the hardware. Returns `nil` if no
-    /// biometric capability is available.
+    /// The SF Symbol name for ``type`` (`"faceid"`, `"touchid"` or `"opticid"`), or `nil` if ``type`` is `.none`.
     @objc public var imageName: String?
 
     override init() {
@@ -64,19 +48,12 @@ public class Biometry: NSObject {
         }
     }
 
-    /// Presents a localized error alert when biometric authentication is unavailable due to missing permissions.
+    /// Presents an alert that the app lacks biometric access, with a button that opens the app's Settings.
     ///
-    /// If the provided error is an `LAError` with code `.biometryNotAvailable`, this method presents a
-    /// `UIAlertController` informing the user that the app lacks biometric access. The alert offers a
-    /// "Cancel" action and a "Settings" action that deep-links to the app's system settings page so the
-    /// user can grant the required permission.
+    /// Does nothing unless `error` is an `LAError` with code `.biometryNotAvailable`.
     ///
-    /// - Parameter viewController: The view controller on which to present the error alert.
-    /// - Parameter error: The error returned from a biometric authentication attempt.
-    /// - Parameter appName: The display name of the app, used in the alert message.
-    ///
-    /// - Note: If the error is not an `LAError` or has a code other than `.biometryNotAvailable`,
-    ///   this method does nothing.
+    /// - Parameter error: The error from a biometric authentication attempt.
+    /// - Parameter appName: The app name shown in the alert message.
     @objc
     public static func presentErrorAlert(
         on viewController: UIViewController,

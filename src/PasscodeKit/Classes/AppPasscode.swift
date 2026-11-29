@@ -7,22 +7,13 @@
 
 import UIKit
 
-/// App-level passcode manager that provides automatic locking and unlocking of the entire application.
+/// A ``Passcode`` that locks the whole app at launch and whenever it enters the background or returns to the
+/// foreground, and unlocks it once the user authenticates.
 ///
-/// `AppPasscode` is a singleton subclass of `Passcode` designed for app-wide passcode protection.
-/// When configured, it automatically locks the app when it enters the background or returns to the
-/// foreground by replacing a window's root view controller with a `LockViewController`. Upon
-/// successful authentication, the original root view controller is restored.
-///
-/// - Important: Call `applicationDidFinishLaunching()` from your app delegate's
-///   `application(_:didFinishLaunchingWithOptions:)` method to register the required
-///   notification observers and perform the initial lock.
+/// - Important: Call ``applicationDidFinishLaunching()`` from `application(_:didFinishLaunchingWithOptions:)`.
 @objc
 public class AppPasscode: Passcode {
-    /// The shared singleton instance used for app-level passcode management.
-    ///
-    /// All app-level locking, unlocking, and authentication operations should be performed
-    /// through this shared instance.
+    /// The shared app passcode. Use it for all app-level locking and authentication.
     @objc public static let shared = AppPasscode()
 
     private static let key = "AppPasscode.Key"
@@ -31,36 +22,23 @@ public class AppPasscode: Passcode {
 
     private var locked: Bool = false
 
-    /// Creates a new `AppPasscode` instance using the default app-level storage key.
-    ///
-    /// - Note: In most cases, use the `shared` singleton rather than creating new instances.
+    /// Creates an app passcode. Prefer ``shared``: instances share the stored passcode but not the locked state.
     @objc
     public init() {
         super.init(key: AppPasscode.key)
     }
 
-    /// Creates a new `AppPasscode` instance, ignoring the provided key in favor of the default app-level storage key.
-    ///
-    /// This override ensures that all `AppPasscode` instances use the same underlying storage key
-    /// regardless of the key parameter passed in, maintaining consistency for app-level passcode data.
-    ///
-    /// - Parameter key: Ignored. The internal `AppPasscode.key` is always used.
+    /// Same as ``init()``. `key` is ignored.
     @objc
     // swiftformat:disable:next unusedArguments
     override public init(key: String) {
         super.init(key: AppPasscode.key)
     }
 
-    /// Registers notification observers for app lifecycle events and performs the initial lock.
+    /// Starts auto-locking ``shared`` on background and foreground transitions, locks the app now and shows the
+    /// biometric prompt if enabled.
     ///
-    /// This method must be called once during app startup, typically from
-    /// `application(_:didFinishLaunchingWithOptions:)` in the app delegate. It registers
-    /// observers for `UIApplication.willEnterForegroundNotification` and
-    /// `UIApplication.didEnterBackgroundNotification` on the shared instance, locks the app
-    /// immediately, and attempts biometric authentication if biometrics are enabled.
-    ///
-    /// - Important: Failing to call this method means the app will not auto-lock on
-    ///   background transitions.
+    /// Call it once from `application(_:didFinishLaunchingWithOptions:)`. Without it, the app never locks itself.
     @objc
     public static func applicationDidFinishLaunching() {
         NotificationCenter.default.addObserver(
@@ -89,14 +67,11 @@ public class AppPasscode: Passcode {
         }
     }
 
-    /// Locks the app by replacing a window's root view controller with a lock screen.
+    /// Replaces a window's root view controller with a lock screen until the user authenticates.
     ///
-    /// If the app is already locked or no passcode has been set, this method returns immediately
-    /// without taking any action. Otherwise, the current root view controller is stored for later
-    /// restoration and replaced with a `LockViewController`.
+    /// Does nothing if the app is already locked or no passcode is set.
     ///
-    /// - Note: Only the first window with a root view controller in the first available
-    ///   window scene is locked. The method returns after locking a single window.
+    /// - Note: Only one window is locked: the first one found with a root view controller.
     @objc
     public func lock() {
         if self.locked {
@@ -120,30 +95,19 @@ public class AppPasscode: Passcode {
         }
     }
 
-    /// Locks the app, ignoring the provided view controller.
-    ///
-    /// This override redirects to the parameterless `lock()` method because `AppPasscode`
-    /// always locks at the window level rather than overlaying a specific view controller.
-    /// The `viewController` parameter is not used.
-    ///
-    /// - Parameter viewController: Ignored. App-level locking operates on window root view controllers.
+    /// Same as ``lock()``. `viewController` is ignored.
     @objc
     // swiftformat:disable:next unusedArguments
     override public func lock(_ viewController: UIViewController) {
         self.lock()
     }
 
-    /// Authenticates the user and unlocks the app if authentication succeeds.
+    /// Authenticates like ``Passcode/authenticate(_:)`` and unlocks the app on success.
     ///
-    /// If the app is not currently locked, this method returns `true` immediately without
-    /// performing any authentication. Otherwise, it delegates to the superclass `authenticate(_:)`
-    /// method to verify the provided passcode or perform biometric authentication (when `code`
-    /// is `nil`). On successful authentication, the original root view controllers are restored
-    /// on the main thread and the locked state is cleared.
+    /// If the app isn't locked, returns `true` without checking `code` or notifying anyone.
     ///
-    /// - Parameter code: The passcode string to verify, or `nil` to attempt biometric authentication.
-    /// - Returns: `true` if authentication succeeded or the app was not locked, `false` otherwise.
-    /// - Throws: An error if biometric evaluation fails or is unavailable.
+    /// - Returns: `true` if authentication succeeded or the app wasn't locked.
+    /// - Throws: An `LAError` if biometrics are unavailable, fail or are cancelled.
     @objc
     override public func authenticate(_ code: String?) async throws -> Bool {
         if !self.locked {

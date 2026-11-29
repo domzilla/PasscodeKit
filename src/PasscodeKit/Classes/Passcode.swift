@@ -65,56 +65,36 @@ enum PasscodeOption: String {
     }
 }
 
-/// A closure invoked with the result of a passcode authentication attempt.
-///
-/// The closure receives `true` if the user successfully authenticated, or `false` if
-/// the user cancelled the authentication flow. Failed attempts do not invoke the closure.
+/// Called with `true` when the user authenticates, or `false` when they cancel. Failed attempts don't call it.
 public typealias AuthenticationHandler = (Bool) -> Void
 
-/// Manages the creation, storage, authentication, and removal of an in-app passcode.
+/// Creates, changes, removes and verifies an in-app passcode identified by a key.
 ///
-/// Each `Passcode` instance is identified by a unique key and stores its hashed passcode
-/// value in `UserDefaults` under the `net.domzilla.PasscodeKit.*` namespace. The class
-/// supports both code-based and UI-based workflows for creating, changing, removing, and
-/// authenticating passcodes. It also provides static methods for managing device biometric
-/// authentication (Face ID, Touch ID, Optic ID).
-///
-/// - Note: Passcode hashing uses SHA256 by default. Set ``legacyMD5Support`` to `true`
-///   to use MD5 instead for backwards compatibility with older stored hashes.
+/// The passcode is stored as a hash in `UserDefaults`. Biometric unlock is one app-wide setting shared by all
+/// passcodes.
 @objc
 public class Passcode: NSObject {
-    /// Posted on the main thread after a new passcode has been created and stored.
-    ///
-    /// The notification `object` is the `Passcode` instance that was created.
+    /// Posted on the main thread after a passcode is created. The `object` is the `Passcode`.
     @objc public static let PasscodeCreatedNotification = NSNotification.Name("PKPasscodeCreatedNotification")
 
-    /// Posted on the main thread after an existing passcode has been changed.
-    ///
-    /// The notification `object` is the `Passcode` instance whose passcode was changed.
+    /// Posted on the main thread after a passcode is changed. The `object` is the `Passcode`.
     @objc public static let PasscodeChangedNotification = NSNotification.Name("PKPasscodeChangedNotification")
 
-    /// Posted on the main thread after a passcode has been removed from storage.
-    ///
-    /// The notification `object` is the `Passcode` instance whose passcode was removed.
+    /// Posted on the main thread after a passcode is removed. The `object` is the `Passcode`.
     @objc public static let PasscodeRemovedNotification = NSNotification.Name("PKPasscodeRemovedNotification")
 
-    /// Posted on the main thread after a successful authentication against the stored passcode or via biometrics.
-    ///
-    /// The notification `object` is the `Passcode` instance that was authenticated.
+    /// Posted on the main thread after a successful authentication by passcode or biometrics.
+    /// The `object` is the `Passcode`.
     @objc public static let PasscodeAuthenticatedNotification = NSNotification
         .Name("PKPasscodeAuthenticatedNotification")
 
-    /// Posted on the main thread after a failed authentication attempt.
-    ///
-    /// The notification `object` is the `Passcode` instance where authentication failed.
+    /// Posted on the main thread after a failed authentication attempt. The `object` is the `Passcode`.
     @objc public static let PasscodeAuthenticationFaliureNotification = NSNotification
         .Name("PKPasscodeAuthenticationFaliureNotification")
 
-    /// Enables legacy MD5 hashing instead of the default SHA256.
+    /// Hashes passcodes with MD5 instead of SHA256, to match hashes stored by older versions. Defaults to `false`.
     ///
-    /// Set this to `true` before any passcode operations if the app previously
-    /// stored passcode hashes using MD5 and needs backwards compatibility.
-    /// Defaults to `false`.
+    /// Set it before any passcode operation.
     @objc public static var legacyMD5Support: Bool = false
 
     let key: String
@@ -136,12 +116,7 @@ public class Passcode: NSObject {
     /// The object notified about passcode changes and authentication results.
     @objc public weak var delegate: PasscodeDelegate?
 
-    /// Creates a new `Passcode` instance with the specified storage key.
-    ///
-    /// The key is used to construct a unique `UserDefaults` key under the
-    /// `net.domzilla.PasscodeKit.*` namespace for persisting the passcode hash.
-    ///
-    /// - Parameter key: A unique string identifier for this passcode.
+    /// Creates a passcode identified by `key`. Instances with the same key share one stored passcode.
     @objc
     public init(key: String) {
         self.key = key
@@ -150,13 +125,9 @@ public class Passcode: NSObject {
         super.init()
     }
 
-    /// Overlays a lock screen on the specified view controller if a passcode is set.
+    /// Covers `viewController`'s view with a lock screen until the user authenticates.
     ///
-    /// Adds a `LockViewController` as a child of the given view controller, covering
-    /// its entire view. The lock screen is removed automatically when the user
-    /// successfully authenticates. Does nothing if no passcode has been set.
-    ///
-    /// - Parameter viewController: The view controller to overlay with the lock screen.
+    /// Does nothing if no passcode is set.
     @objc
     public func lock(_ viewController: UIViewController) {
         if self.isPasscodeSet() {
@@ -167,15 +138,11 @@ public class Passcode: NSObject {
         }
     }
 
-    /// Presents a modal authentication view controller that prompts the user to enter their passcode.
+    /// Presents a modal passcode prompt that also offers biometrics if enabled, and can be cancelled.
     ///
-    /// The authentication view supports both passcode entry and biometric authentication
-    /// (if enabled). The user can also cancel the authentication. The result is delivered
-    /// through the provided handler closure. Does nothing if no passcode has been set.
+    /// Does nothing, and never calls `handler`, if no passcode is set.
     ///
-    /// - Parameter viewController: The view controller to present the authentication UI on.
-    /// - Parameter animated: Whether to animate the presentation.
-    /// - Parameter handler: A closure called with `true` on successful authentication or `false` on cancellation.
+    /// - Parameter handler: Called with `true` on success or `false` if the user cancels.
     @objc
     public func authenticate(
         presentOn viewController: UIViewController,
@@ -189,15 +156,10 @@ public class Passcode: NSObject {
         }
     }
 
-    /// Presents a modal view controller that guides the user through creating a new passcode.
+    /// Presents a modal flow where the user picks a format (4 digits, 6 digits or alphanumeric), then enters and
+    /// confirms a new passcode.
     ///
-    /// The user is prompted to enter and then verify a passcode. The passcode option
-    /// (four-digit, six-digit, or alphanumeric) can be selected during creation. On
-    /// successful creation, the passcode hash is stored and ``PasscodeCreatedNotification``
-    /// is posted.
-    ///
-    /// - Parameter viewController: The view controller to present the creation UI on.
-    /// - Parameter animated: Whether to animate the presentation.
+    /// Replaces any existing passcode. On success, behaves like ``create(_:)``.
     @objc
     public func create(presentOn viewController: UIViewController, animated: Bool) {
         let createPasscodeViewController = CreatePasscodeViewController(passcode: self)
@@ -205,14 +167,11 @@ public class Passcode: NSObject {
         viewController.present(navigationController, animated: animated)
     }
 
-    /// Programmatically creates a passcode from the given plaintext code.
+    /// Stores `code` as the passcode, replacing any existing one.
     ///
-    /// Hashes the code, determines the appropriate ``PasscodeOption`` based on its
-    /// format and length, and stores both the hash and option in `UserDefaults`.
-    /// Notifies the delegate via ``PasscodeDelegate/passcodeCreated(_:)`` and posts
-    /// ``PasscodeCreatedNotification`` on the main thread.
-    ///
-    /// - Parameter code: The plaintext passcode string to hash and store.
+    /// A 4- or 6-digit numeric code gets the matching digit entry UI; any other code is treated as alphanumeric.
+    /// Then calls ``PasscodeDelegate/passcodeCreated(_:)`` and posts ``PasscodeCreatedNotification`` on the main
+    /// thread.
     @objc
     public func create(_ code: String) {
         let dict = [
@@ -227,14 +186,9 @@ public class Passcode: NSObject {
         }
     }
 
-    /// Presents a modal view controller that prompts the user to authenticate before removing the passcode.
+    /// Presents a modal prompt for the current passcode, then removes it like ``remove()``.
     ///
-    /// The user must enter their current passcode to confirm removal. On successful
-    /// authentication, the stored passcode is deleted and ``PasscodeRemovedNotification``
-    /// is posted. Does nothing if no passcode has been set.
-    ///
-    /// - Parameter viewController: The view controller to present the removal UI on.
-    /// - Parameter animated: Whether to animate the presentation.
+    /// Does nothing if no passcode is set.
     @objc
     public func remove(presentOn viewController: UIViewController, animated: Bool) {
         if self.isPasscodeSet() {
@@ -244,11 +198,10 @@ public class Passcode: NSObject {
         }
     }
 
-    /// Programmatically removes the stored passcode.
+    /// Removes the passcode, then calls ``PasscodeDelegate/passcodeRemoved(_:)`` and posts
+    /// ``PasscodeRemovedNotification`` on the main thread.
     ///
-    /// Deletes the passcode hash and option from `UserDefaults`. Notifies the delegate
-    /// via ``PasscodeDelegate/passcodeRemoved(_:)`` and posts ``PasscodeRemovedNotification``
-    /// on the main thread. Does nothing if no passcode has been set.
+    /// Does nothing if no passcode is set.
     @objc
     public func remove() {
         if self.isPasscodeSet() {
@@ -261,14 +214,9 @@ public class Passcode: NSObject {
         }
     }
 
-    /// Presents a modal view controller that guides the user through changing their passcode.
+    /// Presents a modal flow that checks the current passcode, then has the user enter and confirm a new one.
     ///
-    /// The user is first prompted to enter their current passcode for verification,
-    /// then to enter and confirm a new passcode. On success, the new hash is stored and
-    /// ``PasscodeChangedNotification`` is posted. Does nothing if no passcode has been set.
-    ///
-    /// - Parameter viewController: The view controller to present the change UI on.
-    /// - Parameter animated: Whether to animate the presentation.
+    /// On success, behaves like ``change(_:)``. Does nothing if no passcode is set.
     @objc
     public func change(presentOn viewController: UIViewController, animated: Bool) {
         if self.isPasscodeSet() {
@@ -278,14 +226,10 @@ public class Passcode: NSObject {
         }
     }
 
-    /// Programmatically changes the stored passcode to the given plaintext code.
+    /// Replaces the passcode with `code`, then calls ``PasscodeDelegate/passcodeChanged(_:)`` and posts
+    /// ``PasscodeChangedNotification`` on the main thread.
     ///
-    /// Hashes the new code, determines the appropriate ``PasscodeOption``, and updates
-    /// the stored values in `UserDefaults`. Notifies the delegate via
-    /// ``PasscodeDelegate/passcodeChanged(_:)`` and posts ``PasscodeChangedNotification``
-    /// on the main thread. Does nothing if no passcode has been set.
-    ///
-    /// - Parameter code: The new plaintext passcode string to hash and store.
+    /// The format is inferred from `code` as in ``create(_:)``. Does nothing if no passcode is set.
     @objc
     public func change(_ code: String) {
         if self.isPasscodeSet() {
@@ -302,20 +246,13 @@ public class Passcode: NSObject {
         }
     }
 
-    /// Authenticates against the stored passcode using either a plaintext code or biometrics.
+    /// Verifies `code` against the stored passcode, or shows the biometric prompt if `code` is `nil`.
     ///
-    /// When `code` is non-nil, the method hashes it and compares it against the stored
-    /// hash. When `code` is `nil` and biometrics are enabled, the method triggers a
-    /// biometric authentication prompt via `LAContext`. On success, the delegate is
-    /// notified via ``PasscodeDelegate/passcodeAuthenticated(_:)`` and
-    /// ``PasscodeAuthenticatedNotification`` is posted. On failure, the delegate receives
-    /// ``PasscodeDelegate/passcodeAuthenticationFaliure(_:)`` and
-    /// ``PasscodeAuthenticationFaliureNotification`` is posted.
+    /// Reports the result to the delegate and through ``PasscodeAuthenticatedNotification`` or
+    /// ``PasscodeAuthenticationFaliureNotification`` on the main thread. A `nil` code with biometrics disabled fails.
     ///
-    /// - Parameter code: The plaintext passcode to verify, or `nil` to attempt biometric authentication.
-    /// - Returns: `true` if the authentication succeeded, `false` otherwise.
-    /// - Throws: An error from `LAContext` if biometrics are unavailable or evaluation fails
-    ///   (including user cancellation). No failure notification is posted in that case.
+    /// - Returns: `true` if authentication succeeded.
+    /// - Throws: An `LAError` if biometrics are unavailable, fail or are cancelled. No failure is reported then.
     @objc
     public func authenticate(_ code: String?) async throws -> Bool {
         var authenticated = false
@@ -361,24 +298,13 @@ public class Passcode: NSObject {
         return authenticated
     }
 
-    /// Returns whether a passcode has been set for this instance.
-    ///
-    /// Checks `UserDefaults` for the existence of a stored passcode hash under
-    /// this instance's key.
-    ///
-    /// - Returns: `true` if a passcode hash exists in storage, `false` otherwise.
+    /// Returns whether a passcode is stored for this key.
     @objc
     public func isPasscodeSet() -> Bool {
         UserDefaults.standard.object(forKey: self.userDefaultsKey) != nil
     }
 
-    /// Returns whether the device supports biometric authentication.
-    ///
-    /// Evaluates whether the device has biometric hardware (Face ID, Touch ID, or
-    /// Optic ID) available and properly configured. Any evaluation errors are printed
-    /// to the debug console.
-    ///
-    /// - Returns: `true` if biometric authentication can be enabled, `false` otherwise.
+    /// Returns whether biometrics (Face ID, Touch ID or Optic ID) are available, enrolled and permitted for this app.
     @objc
     public static func canEnableBiometrics() -> Bool {
         let context = LAContext()
@@ -391,18 +317,12 @@ public class Passcode: NSObject {
         return canEnableBiometrics
     }
 
-    /// Enables or disables biometric authentication for passcode verification.
+    /// Turns biometric unlock on or off for all passcodes in the app.
     ///
-    /// When enabling, the method checks device capability and triggers a biometric
-    /// prompt to confirm the user's identity before persisting the preference. When
-    /// disabling, the preference is cleared immediately without a biometric prompt.
-    /// The enabled state is stored in `UserDefaults` under the
-    /// `net.domzilla.PasscodeKit.enableBiometrics` key.
+    /// Enabling shows the biometric prompt and turns it on only if that succeeds. Disabling never prompts.
     ///
-    /// - Parameter enable: `true` to enable biometric authentication, `false` to disable it.
-    /// - Returns: `true` if biometrics were successfully enabled, `false` otherwise.
-    /// - Throws: An error from `LAContext` if biometrics are unavailable or evaluation fails
-    ///   (including user cancellation).
+    /// - Returns: `true` if biometrics were enabled.
+    /// - Throws: An `LAError` if biometrics are unavailable, fail or are cancelled.
     @objc
     public static func enableBiometrics(_ enable: Bool) async throws -> Bool {
         if enable {
@@ -434,12 +354,7 @@ public class Passcode: NSObject {
         return false
     }
 
-    /// Returns whether biometric authentication is currently enabled for passcode verification.
-    ///
-    /// Reads the persisted preference from `UserDefaults` under the
-    /// `net.domzilla.PasscodeKit.enableBiometrics` key.
-    ///
-    /// - Returns: `true` if biometrics are enabled, `false` otherwise.
+    /// Returns whether biometric unlock is turned on. See ``enableBiometrics(_:)``.
     @objc
     public static func isBiometricsEnabled() -> Bool {
         UserDefaults.standard.bool(forKey: "net.domzilla.PasscodeKit.enableBiometrics")
@@ -450,17 +365,12 @@ public class Passcode: NSObject {
 
 @objc
 extension Passcode {
-    /// Directly stores a pre-computed hash as the passcode for the given key.
+    /// Stores a precomputed passcode hash for the passcode with `key`, replacing any existing one.
     ///
-    /// This method bypasses the normal passcode creation flow and writes the provided
-    /// hash directly into `UserDefaults`. The passcode option is set to `.alphanumerical`
-    /// since the original code format cannot be inferred from a pre-computed hash.
+    /// The passcode is treated as alphanumeric. The delegate and observers aren't notified.
     ///
-    /// - Important: The hash must be in the same format produced by the framework's
-    ///   internal hashing (lowercase hexadecimal SHA256 or MD5 digest).
-    ///
-    /// - Parameter hash: The pre-computed hash string to store as the passcode.
-    /// - Parameter key: The unique passcode key under which to store the hash.
+    /// - Parameter hash: The lowercase hex SHA256 digest of the UTF-8 passcode, or MD5 if ``legacyMD5Support`` is on.
+    /// - Parameter key: The key passed to ``init(key:)``.
     public static func setHash(_ hash: String, forKey key: String) {
         let dict = [
             Passcode.hashKey: hash,
