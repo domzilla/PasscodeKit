@@ -140,9 +140,8 @@ public class Passcode: NSObject {
 
     /// Presents a modal passcode prompt that also offers biometrics if enabled, and can be cancelled.
     ///
-    /// Does nothing, and never calls `handler`, if no passcode is set.
-    ///
-    /// - Parameter handler: Called with `true` on success or `false` if the user cancels.
+    /// Calls `handler` with `true` on success or `false` if the user cancels. Does nothing, and never calls
+    /// `handler`, if no passcode is set.
     @objc
     public func authenticate(
         presentOn viewController: UIViewController,

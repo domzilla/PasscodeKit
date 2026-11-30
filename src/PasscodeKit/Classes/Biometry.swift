@@ -50,10 +50,8 @@ public class Biometry: NSObject {
 
     /// Presents an alert that the app lacks biometric access, with a button that opens the app's Settings.
     ///
-    /// Does nothing unless `error` is an `LAError` with code `.biometryNotAvailable`.
-    ///
-    /// - Parameter error: The error from a biometric authentication attempt.
-    /// - Parameter appName: The app name shown in the alert message.
+    /// Does nothing unless `error` is an `LAError` with code `.biometryNotAvailable`. `appName` is shown in the
+    /// alert message.
     @objc
     public static func presentErrorAlert(
         on viewController: UIViewController,
